@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import type { ComponentType } from 'react';
 import { BookOpen, GraduationCap, ShieldCheck, UserRound } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Role } from '@/service/user/type';
 import { useAuthStore } from '@/stores/use-auth-store';
@@ -35,8 +35,17 @@ export function RoleWelcomeCard({
     const Icon = ROLE_ICONS[role];
 
     return (
-        <main className="bg-muted flex min-h-svh items-center justify-center p-6">
-            <Card className="w-full max-w-xl shadow-sm">
+        <div className="mx-auto grid w-full max-w-4xl gap-6">
+            <div className="flex flex-col gap-1">
+                <h1 className="text-2xl font-semibold tracking-tight">
+                    {title}
+                </h1>
+                <p className="text-muted-foreground max-w-2xl text-sm">
+                    {description}
+                </p>
+            </div>
+
+            <Card>
                 <CardHeader className="items-center text-center">
                     <div className="bg-primary/10 text-primary mb-3 flex size-14 items-center justify-center rounded-full">
                         {createElement(Icon, {
@@ -44,67 +53,38 @@ export function RoleWelcomeCard({
                         })}
                     </div>
 
-                    <CardTitle className="text-3xl font-bold">
-                        {title}
+                    <CardTitle className="text-xl font-semibold">
+                        {user?.fullName || user?.username || 'Judicator User'}
                     </CardTitle>
 
-                    <p className="text-muted-foreground max-w-md text-sm">
-                        {description}
-                    </p>
+                    <Badge>{role}</Badge>
                 </CardHeader>
 
-                <CardContent className="space-y-6">
-                    <div className="bg-background rounded-xl border p-4">
-                        <p className="text-muted-foreground text-sm">
-                            Welcome back,
-                        </p>
+                <CardContent>
+                    <div className="grid gap-3 text-sm md:grid-cols-3">
+                        <div className="rounded-lg border p-4">
+                            <p className="text-muted-foreground">Username</p>
+                            <p className="mt-1 font-medium">
+                                {user?.username || '-'}
+                            </p>
+                        </div>
 
-                        <h2 className="mt-1 text-xl font-semibold">
-                            {user?.fullName ||
-                                user?.username ||
-                                'Judicator User'}
-                        </h2>
+                        <div className="rounded-lg border p-4">
+                            <p className="text-muted-foreground">Phone</p>
+                            <p className="mt-1 font-medium">
+                                {user?.phone || '-'}
+                            </p>
+                        </div>
 
-                        <div className="mt-4 grid gap-3 text-sm">
-                            <div className="flex items-center justify-between gap-4">
-                                <span className="text-muted-foreground">
-                                    Username
-                                </span>
-                                <span className="font-medium">
-                                    {user?.username || '-'}
-                                </span>
-                            </div>
-
-                            <div className="flex items-center justify-between gap-4">
-                                <span className="text-muted-foreground">
-                                    Phone
-                                </span>
-                                <span className="font-medium">
-                                    {user?.phone || '-'}
-                                </span>
-                            </div>
-
-                            <div className="flex items-center justify-between gap-4">
-                                <span className="text-muted-foreground">
-                                    Active role
-                                </span>
-                                <span className="bg-primary text-primary-foreground rounded-full px-3 py-1 text-xs font-semibold">
-                                    {role}
-                                </span>
-                            </div>
+                        <div className="rounded-lg border p-4">
+                            <p className="text-muted-foreground">Permissions</p>
+                            <p className="mt-1 font-medium">
+                                {user?.permissions.length ?? 0}
+                            </p>
                         </div>
                     </div>
-
-                    <div className="rounded-xl border border-dashed p-4 text-center">
-                        <p className="text-muted-foreground text-sm">
-                            This is a temporary dashboard page. The real module
-                            for this role will be implemented here later.
-                        </p>
-                    </div>
-
-                    <Button className="w-full">Explore Dashboard</Button>
                 </CardContent>
             </Card>
-        </main>
+        </div>
     );
 }

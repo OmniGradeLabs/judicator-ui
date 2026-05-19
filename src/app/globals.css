@@ -27,6 +27,12 @@
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-info: var(--info);
+    --color-info-foreground: var(--info-foreground);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -64,6 +70,12 @@
     --accent: oklch(0.97 0 0);
     --accent-foreground: oklch(0.205 0 0);
     --destructive: oklch(0.577 0.245 27.325);
+    --success: oklch(0.52 0.15 145);
+    --success-foreground: oklch(0.985 0 0);
+    --warning: oklch(0.68 0.14 75);
+    --warning-foreground: oklch(0.145 0 0);
+    --info: oklch(0.5 0.13 250);
+    --info-foreground: oklch(0.985 0 0);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
     --ring: oklch(0.708 0 0);
@@ -99,6 +111,12 @@
     --accent: oklch(0.269 0 0);
     --accent-foreground: oklch(0.985 0 0);
     --destructive: oklch(0.704 0.191 22.216);
+    --success: oklch(0.74 0.14 145);
+    --success-foreground: oklch(0.145 0 0);
+    --warning: oklch(0.82 0.13 75);
+    --warning-foreground: oklch(0.145 0 0);
+    --info: oklch(0.76 0.11 250);
+    --info-foreground: oklch(0.145 0 0);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.556 0 0);
@@ -134,7 +152,8 @@
     border: 1px solid var(--toast-border) !important;
     background: var(--toast-bg) !important;
     color: var(--toast-text) !important;
-    box-shadow: 0 10px 30px rgb(0 0 0 / 0.08) !important;
+    box-shadow: 0 10px 30px
+        color-mix(in oklab, var(--foreground) 8%, transparent) !important;
 }
 
 [data-sonner-toast] [data-title],
@@ -150,41 +169,25 @@
 }
 
 [data-sonner-toast][data-type='success'] {
-    --toast-bg: color-mix(in oklab, #16a34a 10%, var(--background));
-    --toast-text: #15803d;
-    --toast-border: color-mix(in oklab, #16a34a 50%, var(--border));
+    --toast-bg: color-mix(in oklab, var(--success) 10%, var(--background));
+    --toast-text: var(--success);
+    --toast-border: color-mix(in oklab, var(--success) 50%, var(--border));
 }
 
 [data-sonner-toast][data-type='error'] {
-    --toast-bg: color-mix(in oklab, #dc2626 8%, var(--background));
-    --toast-text: #b91c1c;
-    --toast-border: color-mix(in oklab, #dc2626 50%, var(--border));
+    --toast-bg: color-mix(in oklab, var(--destructive) 8%, var(--background));
+    --toast-text: var(--destructive);
+    --toast-border: color-mix(in oklab, var(--destructive) 50%, var(--border));
 }
 
 [data-sonner-toast][data-type='warning'] {
-    --toast-bg: color-mix(in oklab, #f59e0b 12%, var(--background));
-    --toast-text: #b45309;
-    --toast-border: color-mix(in oklab, #f59e0b 55%, var(--border));
+    --toast-bg: color-mix(in oklab, var(--warning) 12%, var(--background));
+    --toast-text: var(--warning);
+    --toast-border: color-mix(in oklab, var(--warning) 55%, var(--border));
 }
 
 [data-sonner-toast][data-type='info'] {
-    --toast-bg: color-mix(in oklab, #2563eb 9%, var(--background));
-    --toast-text: #1d4ed8;
-    --toast-border: color-mix(in oklab, #2563eb 45%, var(--border));
-}
-
-.dark [data-sonner-toast][data-type='success'] {
-    --toast-text: #86efac;
-}
-
-.dark [data-sonner-toast][data-type='error'] {
-    --toast-text: #fca5a5;
-}
-
-.dark [data-sonner-toast][data-type='warning'] {
-    --toast-text: #fcd34d;
-}
-
-.dark [data-sonner-toast][data-type='info'] {
-    --toast-text: #93c5fd;
+    --toast-bg: color-mix(in oklab, var(--info) 9%, var(--background));
+    --toast-text: var(--info);
+    --toast-border: color-mix(in oklab, var(--info) 45%, var(--border));
 }

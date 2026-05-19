@@ -1,8 +1,18 @@
 'use client';
 
 import { QueryProvider } from '@/providers/query-provider';
-import { ReactNode } from 'react';
+import { ThemeProvider } from '@/providers/theme-provider';
+import type { ReactNode } from 'react';
 
 export function Providers({ children }: { children: ReactNode }) {
-    return <QueryProvider>{children}</QueryProvider>;
+    return (
+        <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+        >
+            <QueryProvider>{children}</QueryProvider>
+        </ThemeProvider>
+    );
 }
