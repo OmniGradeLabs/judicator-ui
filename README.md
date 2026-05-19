@@ -27,15 +27,15 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## Available Scripts
 
-| Command              | Description                     |
-|----------------------|---------------------------------|
-| `bun run dev`        | Start development server        |
-| `bun run build`      | Build for production            |
-| `bun run start`      | Start production server         |
-| `bun run check-types`| TypeScript type checking        |
-| `bun run lint`       | Run ESLint                      |
-| `bun run lint:fix`   | Run ESLint with auto-fix        |
-| `bun run format`     | Format code with Prettier       |
+| Command               | Description               |
+| --------------------- | ------------------------- |
+| `bun run dev`         | Start development server  |
+| `bun run build`       | Build for production      |
+| `bun run start`       | Start production server   |
+| `bun run check-types` | TypeScript type checking  |
+| `bun run lint`        | Run ESLint                |
+| `bun run lint:fix`    | Run ESLint with auto-fix  |
+| `bun run format`      | Format code with Prettier |
 
 ## Environment Variables
 

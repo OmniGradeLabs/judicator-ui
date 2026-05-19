@@ -2,12 +2,7 @@
 
 import { createElement } from 'react';
 import type { ComponentType } from 'react';
-import {
-    BookOpen,
-    GraduationCap,
-    ShieldCheck,
-    UserRound,
-} from 'lucide-react';
+import { BookOpen, GraduationCap, ShieldCheck, UserRound } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';

@@ -1,10 +1,6 @@
 import * as z from 'zod';
 
-export type Role =
-    | 'SYSTEM_ADMIN'
-    | 'STAFF'
-    | 'INSTRUCTOR'
-    | 'STUDENT';
+export type Role = 'SYSTEM_ADMIN' | 'STAFF' | 'INSTRUCTOR' | 'STUDENT';
 
 export interface UserProfile {
     id: string;

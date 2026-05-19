@@ -108,10 +108,9 @@ apiClient.interceptors.response.use(
             if (originalRequest.url?.includes('/auth/refresh')) {
                 useAuthStore.getState().setJwtToken(null);
                 return Promise.reject(
-                    new ApiError(
-                        'Session expired. Please log in again.',
-                        { status: 401 },
-                    ),
+                    new ApiError('Session expired. Please log in again.', {
+                        status: 401,
+                    }),
                 );
             }
 
