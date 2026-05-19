@@ -5,7 +5,7 @@ export default function StaffPage() {
         <RoleWelcomeCard
             role="STAFF"
             title="Staff Dashboard"
-            description="Handle daily parking tasks, support users, verify tickets, and manage on-site operations."
+            description="Support grading operations, assist instructors, manage submissions, and handle day-to-day platform tasks."
         />
     );
 }

@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-    title: 'SmartPark',
-    description: 'A part of SmartPark Ecosystem',
+    title: 'Judicator',
+    description: 'AI-powered automated code grading system',
 };
 
 export default function RootLayout({

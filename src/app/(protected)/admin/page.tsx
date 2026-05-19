@@ -5,7 +5,7 @@ export default function AdminPage() {
         <RoleWelcomeCard
             role="SYSTEM_ADMIN"
             title="System Admin Dashboard"
-            description="Manage tenants, users, roles, permissions, and global SmartPark system settings."
+            description="Manage tenants, users, roles, permissions, and global Judicator system settings."
         />
     );
 }

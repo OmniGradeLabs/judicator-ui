@@ -18,7 +18,7 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
             <header className="bg-background sticky top-0 z-40 border-b">
                 <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
                     <Link href="/" className="font-bold">
-                        SmartPark
+                        Judicator
                     </Link>
 
                     <nav className="flex items-center gap-2">
@@ -26,13 +26,13 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
                             <Link href="/admin">Admin</Link>
                         </Button>
                         <Button variant="ghost" asChild>
-                            <Link href="/manager">Manager</Link>
+                            <Link href="/instructor">Instructor</Link>
                         </Button>
                         <Button variant="ghost" asChild>
                             <Link href="/staff">Staff</Link>
                         </Button>
                         <Button variant="ghost" asChild>
-                            <Link href="/driver">Driver</Link>
+                            <Link href="/student">Student</Link>
                         </Button>
                     </nav>
 

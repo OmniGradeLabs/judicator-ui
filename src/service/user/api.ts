@@ -1,4 +1,4 @@
-// src/service/auth/api.ts
+// src/service/user/api.ts
 
 import axios from 'axios';
 import apiClient, { ApiResponse } from '@/lib/api/axios-config';

@@ -1,5 +1,5 @@
 {
-    "name": "snote-fe",
+    "name": "judicator-fe",
     "version": "0.1.0",
     "private": true,
     "scripts": {
@@ -8,7 +8,7 @@
         "start": "bun --bun next start",
         "format": "prettier --write .",
         "check-types": "tsc --noemit",
-        "lint:fix": "next lint --fix",
+        "lint:fix": "eslint --fix",
         "lint": "eslint"
     },
     "dependencies": {

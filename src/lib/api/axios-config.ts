@@ -40,7 +40,7 @@ export class ApiError extends Error {
     }
 }
 
-// 2. Khởi tạo Axios Instance
+// Initialize Axios instance
 export const apiClient: AxiosInstance = axios.create({
     baseURL: apiUrl,
     withCredentials: true,
@@ -102,15 +102,14 @@ apiClient.interceptors.response.use(
         const status = error.response?.status;
         const errorData = error.response?.data;
 
-        // Xử lý 401 - Token hết hạn
+        // Handle 401 — Access token expired
         if (status === 401 && originalRequest && !originalRequest._retry) {
-            // Nếu API đang gọi lại chính là API refresh bị 401 -> Refresh token cũng đã hết hạn/invalid
+            // If the refresh endpoint itself returned 401, the refresh token is also expired/invalid
             if (originalRequest.url?.includes('/auth/refresh')) {
                 useAuthStore.getState().setJwtToken(null);
-                // useAuthStore.getState().logout(); // Mở comment nếu bạn có action logout
                 return Promise.reject(
                     new ApiError(
-                        'Phiên đăng nhập hết hạn, vui lòng đăng nhập lại.',
+                        'Session expired. Please log in again.',
                         { status: 401 },
                     ),
                 );
@@ -139,7 +138,7 @@ apiClient.interceptors.response.use(
                 const newToken = refreshResponse.data.result?.accessToken;
 
                 if (!newToken) {
-                    throw new Error('Cannot get new Refresh Token');
+                    throw new Error('Failed to obtain new access token');
                 }
 
                 useAuthStore.getState().setJwtToken(newToken);
@@ -152,7 +151,7 @@ apiClient.interceptors.response.use(
                 processQueue(refreshError as Error, null);
                 useAuthStore.getState().clearAuth();
                 return Promise.reject(
-                    new ApiError('Refresh token thất bại.', { status: 401 }),
+                    new ApiError('Token refresh failed.', { status: 401 }),
                 );
             } finally {
                 isRefreshing = false;
@@ -162,7 +161,7 @@ apiClient.interceptors.response.use(
         const message =
             errorData?.message ||
             error.message ||
-            'Lỗi hệ thống không xác định';
+            'An unknown system error occurred';
         const code = errorData?.code;
         const details = errorData?.errors;
 

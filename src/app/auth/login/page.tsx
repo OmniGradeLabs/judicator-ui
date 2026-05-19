@@ -22,17 +22,13 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
 import { ApiError } from '@/lib/api/axios-config';
-import {
-    getDeviceFingerprint,
-    getDeviceLabel,
-} from '@/lib/auth/device-fingerprint';
 import { useAuthStore } from '@/stores/use-auth-store';
 import { getMyProfileApi, loginApi } from '@/service/user/api';
 import {
     LoginFormValues,
     LoginRequest,
     Role,
-    loginFormSchema,
+    loginSchema,
 } from '@/service/user/type';
 
 export default function LoginPage() {
@@ -50,16 +46,16 @@ const getDefaultRouteByRoles = (roles: Role[]) => {
         return '/admin';
     }
 
-    if (roles.includes('PARKING_MANAGER')) {
-        return '/manager';
+    if (roles.includes('INSTRUCTOR')) {
+        return '/instructor';
     }
 
     if (roles.includes('STAFF')) {
         return '/staff';
     }
 
-    if (roles.includes('PARKING_USER')) {
-        return '/driver';
+    if (roles.includes('STUDENT')) {
+        return '/student';
     }
 
     return '/';
@@ -72,7 +68,7 @@ function LoginForm({ className, ...props }: React.ComponentProps<'div'>) {
     const setSession = useAuthStore((state) => state.setSession);
     const [showPassword, setShowPassword] = useState(false);
     const form = useForm<LoginFormValues>({
-        resolver: zodResolver(loginFormSchema),
+        resolver: zodResolver(loginSchema),
         defaultValues: {
             username: '',
             password: '',
@@ -83,8 +79,6 @@ function LoginForm({ className, ...props }: React.ComponentProps<'div'>) {
         mutationFn: async (values: LoginFormValues) => {
             const payload: LoginRequest = {
                 ...values,
-                deviceFingerprint: getDeviceFingerprint(values.username),
-                deviceLabel: getDeviceLabel(values.username),
             };
 
             const auth = await loginApi(payload);
@@ -137,7 +131,7 @@ function LoginForm({ className, ...props }: React.ComponentProps<'div'>) {
                                     Welcome back
                                 </h1>
                                 <p className="text-muted-foreground text-balance">
-                                    Login to your SmartPark account
+                                    Login to your Judicator account
                                 </p>
                             </div>
 
@@ -148,7 +142,7 @@ function LoginForm({ className, ...props }: React.ComponentProps<'div'>) {
                                 <Input
                                     id="username"
                                     type="email"
-                                    placeholder="system.admin@smartpark.local"
+                                    placeholder="admin@judicator.local"
                                     autoComplete="username"
                                     disabled={isPending}
                                     {...form.register('username')}
@@ -224,8 +218,8 @@ function LoginForm({ className, ...props }: React.ComponentProps<'div'>) {
 
                     <div className="bg-muted relative hidden md:block">
                         <Image
-                            src="https://images.unsplash.com/photo-1573348722427-f1d6819fdf98?q=80&w=2574&auto=format&fit=crop"
-                            alt="SmartPark Parking Building"
+                            src="https://images.unsplash.com/photo-1517694712202-14dd9538aa97?q=80&w=2574&auto=format&fit=crop"
+                            alt="Code on a laptop screen"
                             fill
                             priority
                             className="absolute inset-0 h-full w-full object-cover dark:brightness-[0.2] dark:grayscale"

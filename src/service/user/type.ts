@@ -3,8 +3,8 @@ import * as z from 'zod';
 export type Role =
     | 'SYSTEM_ADMIN'
     | 'STAFF'
-    | 'PARKING_MANAGER'
-    | 'PARKING_USER';
+    | 'INSTRUCTOR'
+    | 'STUDENT';
 
 export interface UserProfile {
     id: string;
@@ -29,17 +29,8 @@ export const loginSchema = z.object({
     password: z.string().min(1, {
         message: 'Password is required.',
     }),
-    deviceFingerprint: z.string().min(1, {
-        message: 'Device fingerprint is required.',
-    }),
-    deviceLabel: z.string().optional(),
-});
-
-export const loginFormSchema = loginSchema.pick({
-    username: true,
-    password: true,
 });
 
 export type LoginRequest = z.infer<typeof loginSchema>;
 
-export type LoginFormValues = z.infer<typeof loginFormSchema>;
+export type LoginFormValues = z.infer<typeof loginSchema>;

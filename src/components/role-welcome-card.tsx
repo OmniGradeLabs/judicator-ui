@@ -2,7 +2,12 @@
 
 import { createElement } from 'react';
 import type { ComponentType } from 'react';
-import { Building2, CarFront, ShieldCheck, UserRound } from 'lucide-react';
+import {
+    BookOpen,
+    GraduationCap,
+    ShieldCheck,
+    UserRound,
+} from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -21,9 +26,9 @@ type IconComponent = ComponentType<{
 
 const ROLE_ICONS: Record<Role, IconComponent> = {
     SYSTEM_ADMIN: ShieldCheck,
-    PARKING_MANAGER: Building2,
+    INSTRUCTOR: GraduationCap,
     STAFF: UserRound,
-    PARKING_USER: CarFront,
+    STUDENT: BookOpen,
 };
 
 export function RoleWelcomeCard({
@@ -62,7 +67,7 @@ export function RoleWelcomeCard({
                         <h2 className="mt-1 text-xl font-semibold">
                             {user?.fullName ||
                                 user?.username ||
-                                'SmartPark User'}
+                                'Judicator User'}
                         </h2>
 
                         <div className="mt-4 grid gap-3 text-sm">
