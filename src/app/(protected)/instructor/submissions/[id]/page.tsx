@@ -5,7 +5,6 @@ import { useParams } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ClipboardCheck, Terminal, UserRound } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { z } from 'zod';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -27,13 +26,10 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useGetSubmission, useVerifySubmission } from '@/service/exam/api';
-
-const verificationSchema = z.object({
-    final_score: z.number().min(0).max(10),
-    teacher_comment: z.string().max(1000).optional(),
-});
-
-type VerificationFormValues = z.infer<typeof verificationSchema>;
+import {
+    VerificationSchema,
+    type VerificationFormValues,
+} from '@/service/exam/type';
 
 export default function SubmissionReviewPage() {
     const params = useParams();
@@ -44,18 +40,18 @@ export default function SubmissionReviewPage() {
     const verifyMutation = useVerifySubmission();
 
     const form = useForm<VerificationFormValues>({
-        resolver: zodResolver(verificationSchema),
+        resolver: zodResolver(VerificationSchema),
         defaultValues: {
-            final_score: 0,
-            teacher_comment: '',
+            finalScore: 0,
+            teacherComment: '',
         },
     });
 
     useEffect(() => {
         if (submission) {
             form.reset({
-                final_score: submission.finalScore ?? submission.autoScore ?? 0,
-                teacher_comment: submission.teacherComment ?? '',
+                finalScore: submission.finalScore ?? submission.autoScore ?? 0,
+                teacherComment: submission.teacherComment ?? '',
             });
         }
     }, [form, submission]);
@@ -63,8 +59,8 @@ export default function SubmissionReviewPage() {
     const onSubmit = (values: VerificationFormValues) => {
         verifyMutation.mutate({
             id: submissionId,
-            finalScore: values.final_score,
-            teacherComment: values.teacher_comment,
+            finalScore: values.finalScore,
+            teacherComment: values.teacherComment,
         });
     };
 
@@ -185,11 +181,11 @@ export default function SubmissionReviewPage() {
 
                                     <FormField
                                         control={form.control}
-                                        name="final_score"
+                                        name="finalScore"
                                         render={({ field }) => (
                                             <FormItem>
                                                 <FormLabel>
-                                                    final_score
+                                                    Final Score
                                                 </FormLabel>
                                                 <FormControl>
                                                     <Input
@@ -216,11 +212,11 @@ export default function SubmissionReviewPage() {
 
                                     <FormField
                                         control={form.control}
-                                        name="teacher_comment"
+                                        name="teacherComment"
                                         render={({ field }) => (
                                             <FormItem>
                                                 <FormLabel>
-                                                    teacher_comment
+                                                    Teacher Comment
                                                 </FormLabel>
                                                 <FormControl>
                                                     <Textarea

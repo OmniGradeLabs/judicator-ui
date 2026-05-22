@@ -1,20 +1,76 @@
 import { z } from 'zod';
 
-export const ExamConfigSchema = z.object({
+export const JUDICATOR_YAML_TEMPLATE = `version: "1.0"
+type: "stateless"
+sandbox:
+  cpu_limit: "0.5"
+  memory_limit: "512m"
+  timeout_seconds: 60
+runtime:
+  build_command: "npm install"
+grading:
+  test_command: "npx playwright test --reporter=json"
+  output_json_path: "results.json"`;
+
+export const PLAYWRIGHT_SCRIPT_TEMPLATE = `import { test, expect } from '@playwright/test';
+
+test('student submission renders required UI', async ({ page }) => {
+  await page.goto('/');
+
+  await expect(page).toHaveTitle(/Judicator|Exam|Submission/i);
+});`;
+
+const isZipFile = (value: unknown): value is File => {
+    return (
+        typeof File !== 'undefined' &&
+        value instanceof File &&
+        value.name.toLowerCase().endsWith('.zip')
+    );
+};
+
+export const CreateExamSchema = z.object({
     title: z.string().min(3, 'Title must be at least 3 characters'),
-    timeLimitMinutes: z.number().min(5, 'Minimum time is 5 minutes'),
-    paceLimits: z.string().optional(), // Store as comma-separated string for simplicity in form
-});
-
-export type ExamConfigFormValues = z.infer<typeof ExamConfigSchema>;
-
-export const ExamRuleSchema = z.object({
+    markdown: z.string().min(1, 'Markdown prompt is required'),
+    timeLimitMinutes: z
+        .number()
+        .min(5, 'Minimum time is 5 minutes')
+        .max(1440, 'Maximum time is 1440 minutes'),
+    paceLimits: z.string().max(255, 'Pace limit is too long').optional(),
+    yamlConfig: z.string().min(1, 'YAML contract is required'),
+    playwrightScript: z.string().min(1, 'Playwright script is required'),
     keywords: z.string().optional(),
     reflectionClasses: z.string().optional(),
-    // scriptFile handled outside React Hook Form or via custom field
+    bulkZipFile: z
+        .custom<File | null>((value) => value === null || isZipFile(value))
+        .refine((file) => file !== null, {
+            message: 'Upload a student submissions bulk .zip package',
+        }),
 });
 
-export type ExamRuleFormValues = z.infer<typeof ExamRuleSchema>;
+export type CreateExamFormInputValues = z.input<typeof CreateExamSchema>;
+
+export type CreateExamFormValues = z.output<typeof CreateExamSchema>;
+
+export type ExamStatus = 'DRAFT' | 'PUBLISHED' | 'CLOSED';
+
+export interface CreateExamRequest {
+    title: string;
+    markdown: string;
+    timeLimitMinutes: number;
+    paceLimits?: string;
+    status: ExamStatus;
+    rulePayload: string;
+    playwrightZipUrl?: string;
+}
+
+export interface ExamResponse extends CreateExamRequest {
+    id: string;
+    tenantId: string;
+    createdByTeacherId: string;
+    createdByTeacherName: string;
+    createdAt: string;
+    updatedAt: string;
+}
 
 export const VerificationSchema = z.object({
     finalScore: z.number().min(0).max(10),

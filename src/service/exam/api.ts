@@ -1,6 +1,22 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Appeal, Submission } from './type';
+
+import apiClient, { type ApiResponse } from '@/lib/api/axios-config';
+
+import type {
+    Appeal,
+    CreateExamRequest,
+    ExamResponse,
+    Submission,
+} from './type';
+
+const getApiResult = <T>(response: ApiResponse<T>): T => {
+    if (!response.result) {
+        throw new Error(response.message || 'Empty response result');
+    }
+
+    return response.result;
+};
 
 // Mock Data
 const MOCK_SUBMISSION: Submission = {
@@ -40,13 +56,19 @@ const MOCK_APPEALS: Appeal[] = [
 ];
 
 // Hooks
+export const createExamApi = async (data: CreateExamRequest) => {
+    const response = await apiClient.post<
+        ApiResponse<ExamResponse>,
+        ApiResponse<ExamResponse>,
+        CreateExamRequest
+    >('/api/v1/exams', data);
+
+    return getApiResult(response);
+};
+
 export const useCreateExam = () => {
     return useMutation({
-        mutationFn: async (data: Record<string, unknown>) => {
-            // Mock API delay
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-            return { id: 'new-exam-123', ...data };
-        },
+        mutationFn: createExamApi,
         onSuccess: () => {
             toast.success('Exam created successfully!');
         },
