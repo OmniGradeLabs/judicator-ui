@@ -3,6 +3,10 @@
 import { createElement, useState } from 'react';
 import type { DragEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
+import axios from 'axios';
+import JSZip from 'jszip';
+import yaml from 'js-yaml';
 import {
     ArrowLeft,
     ArrowRight,
@@ -10,10 +14,12 @@ import {
     Code2,
     FileArchive,
     FileText,
+    Loader2,
     Settings2,
     UploadCloud,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -24,6 +30,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { CodeEditor } from '@/components/ui/code-editor';
 import {
     Form,
     FormControl,
@@ -37,13 +44,15 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import { useCreateExam } from '@/service/exam/api';
+import { createExamApi } from '@/service/exam/api';
 import {
-    ExamConfigFormValues,
-    ExamConfigSchema,
-    ExamRuleFormValues,
-    ExamRuleSchema,
+    CreateExamFormInputValues,
+    CreateExamFormValues,
+    CreateExamSchema,
+    JUDICATOR_YAML_TEMPLATE,
+    PLAYWRIGHT_SCRIPT_TEMPLATE,
 } from '@/service/exam/type';
+import { getUploadUrl } from '@/service/storage/api';
 
 const WIZARD_STEPS = [
     {
@@ -53,40 +62,104 @@ const WIZARD_STEPS = [
     },
     {
         value: 'content',
-        label: 'Content',
+        label: 'Configurations',
         icon: FileText,
     },
     {
         value: 'rules',
-        label: 'Rules',
+        label: 'Submissions',
         icon: Code2,
     },
 ] as const;
 
 type WizardStep = (typeof WIZARD_STEPS)[number]['value'];
 
+type ZipMergeStatus = 'idle' | 'loading' | 'generating';
+
 export default function CreateExamPage() {
     const [activeStep, setActiveStep] = useState<WizardStep>('general');
-    const [markdown, setMarkdown] = useState('');
-    const [scriptFile, setScriptFile] = useState<File | null>(null);
     const [isDragging, setIsDragging] = useState(false);
-    const createExamMutation = useCreateExam();
+    const [zipMergeStatus, setZipMergeStatus] =
+        useState<ZipMergeStatus>('idle');
 
-    const configForm = useForm<ExamConfigFormValues>({
-        resolver: zodResolver(ExamConfigSchema),
+    const form = useForm<
+        CreateExamFormInputValues,
+        unknown,
+        CreateExamFormValues
+    >({
+        resolver: zodResolver(CreateExamSchema),
         mode: 'onChange',
         defaultValues: {
+            bulkZipFile: null,
+            keywords: '',
+            markdown: '',
+            paceLimits: '',
+            playwrightScript: PLAYWRIGHT_SCRIPT_TEMPLATE,
+            reflectionClasses: '',
             title: '',
             timeLimitMinutes: 60,
-            paceLimits: '',
+            yamlConfig: JUDICATOR_YAML_TEMPLATE,
         },
     });
 
-    const ruleForm = useForm<ExamRuleFormValues>({
-        resolver: zodResolver(ExamRuleSchema),
-        defaultValues: {
-            keywords: '',
-            reflectionClasses: '',
+    const bulkZipFile = useWatch({
+        control: form.control,
+        name: 'bulkZipFile',
+    });
+
+    const createExamMutation = useMutation({
+        mutationFn: async (formValues: CreateExamFormValues) => {
+            const zipFile = formValues.bulkZipFile;
+
+            if (!zipFile) {
+                throw new Error(
+                    'Upload a student submissions bulk .zip package',
+                );
+            }
+
+            setZipMergeStatus('loading');
+            const zip = await JSZip.loadAsync(formValues.bulkZipFile);
+            zip.file('judicator.yaml', formValues.yamlConfig);
+            zip.file('grading.spec.ts', formValues.playwrightScript);
+
+            setZipMergeStatus('generating');
+            const finalZipBlob = await zip.generateAsync({ type: 'blob' });
+            setZipMergeStatus('idle');
+
+            const temporaryExamId = crypto.randomUUID();
+            const uploadUrl = await getUploadUrl(
+                temporaryExamId,
+                zipFile.name,
+                'application/zip',
+            );
+
+            await axios.put(uploadUrl.url, finalZipBlob, {
+                headers: {
+                    'Content-Type': 'application/zip',
+                },
+                withCredentials: false,
+            });
+
+            const rulePayloadJsonString = JSON.stringify(
+                yaml.load(formValues.yamlConfig),
+            );
+
+            return createExamApi({
+                markdown: formValues.markdown,
+                paceLimits: formValues.paceLimits || undefined,
+                playwrightZipUrl: uploadUrl.objectKey,
+                rulePayload: rulePayloadJsonString,
+                status: 'DRAFT',
+                timeLimitMinutes: formValues.timeLimitMinutes,
+                title: formValues.title,
+            });
+        },
+        onSuccess: () => {
+            toast.success('Exam created successfully!');
+        },
+        onError: (error: Error) => {
+            setZipMergeStatus('idle');
+            toast.error(error.message || 'Failed to create exam');
         },
     });
 
@@ -95,12 +168,16 @@ export default function CreateExamPage() {
             return;
         }
 
-        if (!file.name.endsWith('.zip')) {
-            toast.error('Upload a Playwright .zip package');
+        if (!file.name.toLowerCase().endsWith('.zip')) {
+            toast.error('Upload a student submissions bulk .zip package');
             return;
         }
 
-        setScriptFile(file);
+        form.setValue('bulkZipFile', file, {
+            shouldDirty: true,
+            shouldTouch: true,
+            shouldValidate: true,
+        });
     };
 
     const handleDrop = (event: DragEvent<HTMLLabelElement>) => {
@@ -110,20 +187,31 @@ export default function CreateExamPage() {
     };
 
     const goToContent = async () => {
-        const isValid = await configForm.trigger();
+        const isValid = await form.trigger([
+            'title',
+            'timeLimitMinutes',
+            'paceLimits',
+        ]);
 
         if (isValid) {
             setActiveStep('content');
         }
     };
 
-    const handleCreateExam = (values: ExamRuleFormValues) => {
-        createExamMutation.mutate({
-            ...configForm.getValues(),
-            ...values,
-            markdown,
-            playwrightZip: scriptFile?.name ?? null,
-        });
+    const goToRules = async () => {
+        const isValid = await form.trigger([
+            'markdown',
+            'yamlConfig',
+            'playwrightScript',
+        ]);
+
+        if (isValid) {
+            setActiveStep('rules');
+        }
+    };
+
+    const handleCreateExam = (values: CreateExamFormValues) => {
+        createExamMutation.mutate(values);
     };
 
     return (
@@ -133,49 +221,48 @@ export default function CreateExamPage() {
                     Create Exam
                 </h1>
                 <p className="text-muted-foreground text-sm">
-                    Build the exam shell, author the prompt, then attach grading
-                    rules and Playwright checks.
+                    Build the exam shell, author grading configs, then merge
+                    them into the student submissions ZIP before upload.
                 </p>
             </div>
 
-            <Tabs
-                value={activeStep}
-                onValueChange={(value) => setActiveStep(value as WizardStep)}
-                className="w-full"
-            >
-                <TabsList className="grid w-full grid-cols-3">
-                    {WIZARD_STEPS.map((step) => (
-                        <TabsTrigger
-                            key={step.value}
-                            value={step.value}
-                            className="gap-2"
-                            disabled={
-                                step.value === 'rules' &&
-                                !configForm.formState.isValid
-                            }
-                        >
-                            {createElement(step.icon, {
-                                className: 'size-4',
-                            })}
-                            {step.label}
-                        </TabsTrigger>
-                    ))}
-                </TabsList>
+            <Form {...form}>
+                <form onSubmit={form.handleSubmit(handleCreateExam)}>
+                    <Tabs
+                        value={activeStep}
+                        onValueChange={(value) =>
+                            setActiveStep(value as WizardStep)
+                        }
+                        className="w-full"
+                    >
+                        <TabsList className="grid w-full grid-cols-3">
+                            {WIZARD_STEPS.map((step) => (
+                                <TabsTrigger
+                                    key={step.value}
+                                    value={step.value}
+                                    className="gap-2"
+                                >
+                                    {createElement(step.icon, {
+                                        className: 'size-4',
+                                    })}
+                                    {step.label}
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
 
-                <TabsContent value="general">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>General Settings</CardTitle>
-                            <CardDescription>
-                                Set the visible title, exam duration, and pacing
-                                limit used by the grading workflow.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <Form {...configForm}>
-                                <form className="grid gap-5">
+                        <TabsContent value="general">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>General Settings</CardTitle>
+                                    <CardDescription>
+                                        Set the visible title, exam duration,
+                                        and pacing limit used by the grading
+                                        workflow.
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent className="grid gap-5">
                                     <FormField
-                                        control={configForm.control}
+                                        control={form.control}
                                         name="title"
                                         render={({ field }) => (
                                             <FormItem>
@@ -193,7 +280,7 @@ export default function CreateExamPage() {
 
                                     <div className="grid gap-5 md:grid-cols-2">
                                         <FormField
-                                            control={configForm.control}
+                                            control={form.control}
                                             name="timeLimitMinutes"
                                             render={({ field }) => (
                                                 <FormItem>
@@ -229,7 +316,7 @@ export default function CreateExamPage() {
                                         />
 
                                         <FormField
-                                            control={configForm.control}
+                                            control={form.control}
                                             name="paceLimits"
                                             render={({ field }) => (
                                                 <FormItem>
@@ -261,72 +348,130 @@ export default function CreateExamPage() {
                                             <ArrowRight className="size-4" />
                                         </Button>
                                     </div>
-                                </form>
-                            </Form>
-                        </CardContent>
-                    </Card>
-                </TabsContent>
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
 
-                <TabsContent value="content">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Markdown Prompt</CardTitle>
-                            <CardDescription>
-                                Draft the instructions students will see during
-                                the exam.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="grid gap-4">
-                            <Textarea
-                                value={markdown}
-                                onChange={(event) =>
-                                    setMarkdown(event.target.value)
-                                }
-                                placeholder="# Problem&#10;&#10;Implement the required service and explain the edge cases you handled."
-                                className="min-h-80 font-mono"
-                            />
+                        <TabsContent value="content">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>
+                                        Prompt And Configurations
+                                    </CardTitle>
+                                    <CardDescription>
+                                        Draft student instructions, sandbox
+                                        limits, and the Playwright grading
+                                        script that will be injected into the
+                                        submissions bundle.
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent className="grid gap-6">
+                                    <FormField
+                                        control={form.control}
+                                        name="markdown"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>
+                                                    Markdown Prompt
+                                                </FormLabel>
+                                                <FormControl>
+                                                    <Textarea
+                                                        placeholder="# Problem&#10;&#10;Implement the required service and explain the edge cases you handled."
+                                                        className="min-h-56 font-mono"
+                                                        {...field}
+                                                    />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
 
-                            <div className="flex justify-between">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setActiveStep('general')}
-                                >
-                                    <ArrowLeft className="size-4" />
-                                    Back
-                                </Button>
-                                <Button
-                                    type="button"
-                                    onClick={() => setActiveStep('rules')}
-                                >
-                                    Continue
-                                    <ArrowRight className="size-4" />
-                                </Button>
-                            </div>
-                        </CardContent>
-                    </Card>
-                </TabsContent>
+                                    <FormField
+                                        control={form.control}
+                                        name="yamlConfig"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>
+                                                    judicator.yaml
+                                                </FormLabel>
+                                                <FormControl>
+                                                    <CodeEditor
+                                                        height={320}
+                                                        language="yaml"
+                                                        value={field.value}
+                                                        onChange={
+                                                            field.onChange
+                                                        }
+                                                    />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
 
-                <TabsContent value="rules">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Rules And Verification</CardTitle>
-                            <CardDescription>
-                                Add lightweight rule hints and upload the
-                                Playwright test bundle.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <Form {...ruleForm}>
-                                <form
-                                    className="grid gap-5"
-                                    onSubmit={ruleForm.handleSubmit(
-                                        handleCreateExam,
-                                    )}
-                                >
+                                    <FormField
+                                        control={form.control}
+                                        name="playwrightScript"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>
+                                                    grading.spec.ts
+                                                </FormLabel>
+                                                <FormControl>
+                                                    <CodeEditor
+                                                        height={320}
+                                                        language="typescript"
+                                                        value={field.value}
+                                                        onChange={
+                                                            field.onChange
+                                                        }
+                                                    />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+
+                                    <div className="flex justify-between">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() =>
+                                                setActiveStep('general')
+                                            }
+                                        >
+                                            <ArrowLeft className="size-4" />
+                                            Back
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            onClick={goToRules}
+                                        >
+                                            Continue
+                                            <ArrowRight className="size-4" />
+                                        </Button>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
+
+                        <TabsContent value="rules">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>
+                                        Student Submissions Bundle
+                                    </CardTitle>
+                                    <CardDescription>
+                                        Upload the bulk ZIP of student
+                                        submissions. The browser will inject
+                                        judicator.yaml and grading.spec.ts into
+                                        the ZIP before MinIO upload.
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent className="grid gap-5">
                                     <div className="grid gap-5 md:grid-cols-2">
                                         <FormField
-                                            control={ruleForm.control}
+                                            control={form.control}
                                             name="keywords"
                                             render={({ field }) => (
                                                 <FormItem>
@@ -349,7 +494,7 @@ export default function CreateExamPage() {
                                         />
 
                                         <FormField
-                                            control={ruleForm.control}
+                                            control={form.control}
                                             name="reflectionClasses"
                                             render={({ field }) => (
                                                 <FormItem>
@@ -372,56 +517,78 @@ export default function CreateExamPage() {
                                         />
                                     </div>
 
-                                    <div className="grid gap-2">
-                                        <FormLabel htmlFor="playwright-zip">
-                                            Playwright .zip Upload
-                                        </FormLabel>
-                                        <label
-                                            htmlFor="playwright-zip"
-                                            onDragOver={(event) => {
-                                                event.preventDefault();
-                                                setIsDragging(true);
-                                            }}
-                                            onDragLeave={() =>
-                                                setIsDragging(false)
-                                            }
-                                            onDrop={handleDrop}
-                                            className={cn(
-                                                'flex min-h-48 cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-6 text-center transition-colors',
-                                                isDragging
-                                                    ? 'border-primary bg-accent'
-                                                    : 'border-border bg-muted/30 hover:bg-muted/60',
-                                            )}
-                                        >
-                                            {scriptFile ? (
-                                                <FileArchive className="text-primary size-10" />
-                                            ) : (
-                                                <UploadCloud className="text-muted-foreground size-10" />
-                                            )}
-                                            <span className="text-sm font-medium">
-                                                {scriptFile
-                                                    ? scriptFile.name
-                                                    : 'Drop the Playwright package here'}
-                                            </span>
-                                            <span className="text-muted-foreground text-xs">
-                                                Only .zip bundles are accepted
-                                                for this MVP flow.
-                                            </span>
-                                            <input
-                                                id="playwright-zip"
-                                                type="file"
-                                                accept=".zip,application/zip,application/x-zip-compressed"
-                                                className="sr-only"
-                                                onChange={(event) =>
-                                                    selectScriptFile(
-                                                        event.target.files?.item(
-                                                            0,
-                                                        ) ?? undefined,
-                                                    )
-                                                }
-                                            />
-                                        </label>
-                                    </div>
+                                    <FormField
+                                        control={form.control}
+                                        name="bulkZipFile"
+                                        render={() => (
+                                            <FormItem>
+                                                <FormLabel htmlFor="bulk-zip">
+                                                    Student Submissions Bulk ZIP
+                                                </FormLabel>
+                                                <FormControl>
+                                                    <label
+                                                        htmlFor="bulk-zip"
+                                                        onDragOver={(event) => {
+                                                            event.preventDefault();
+                                                            setIsDragging(true);
+                                                        }}
+                                                        onDragLeave={() =>
+                                                            setIsDragging(false)
+                                                        }
+                                                        onDrop={handleDrop}
+                                                        className={cn(
+                                                            'flex min-h-48 cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-6 text-center transition-colors',
+                                                            isDragging
+                                                                ? 'border-primary bg-accent'
+                                                                : 'border-border bg-muted/30 hover:bg-muted/60',
+                                                        )}
+                                                    >
+                                                        {bulkZipFile ? (
+                                                            <FileArchive className="text-primary size-10" />
+                                                        ) : (
+                                                            <UploadCloud className="text-muted-foreground size-10" />
+                                                        )}
+                                                        <span className="text-sm font-medium">
+                                                            {bulkZipFile
+                                                                ? bulkZipFile.name
+                                                                : 'Drop the student submissions ZIP here'}
+                                                        </span>
+                                                        <span className="text-muted-foreground text-xs">
+                                                            The selected ZIP
+                                                            will be merged with
+                                                            the Monaco editor
+                                                            configs in your
+                                                            browser.
+                                                        </span>
+                                                        <input
+                                                            id="bulk-zip"
+                                                            type="file"
+                                                            accept=".zip,application/zip,application/x-zip-compressed"
+                                                            className="sr-only"
+                                                            onChange={(event) =>
+                                                                selectScriptFile(
+                                                                    event.target.files?.item(
+                                                                        0,
+                                                                    ) ??
+                                                                        undefined,
+                                                                )
+                                                            }
+                                                        />
+                                                    </label>
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+
+                                    {zipMergeStatus !== 'idle' && (
+                                        <div className="border-border bg-muted/30 text-muted-foreground flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                                            <Loader2 className="size-4 animate-spin" />
+                                            {zipMergeStatus === 'loading'
+                                                ? 'Loading student submissions ZIP...'
+                                                : 'Generating merged grading ZIP...'}
+                                        </div>
+                                    )}
 
                                     <div className="flex justify-between pt-2">
                                         <Button
@@ -441,19 +608,27 @@ export default function CreateExamPage() {
                                             }
                                         >
                                             {createExamMutation.isPending
-                                                ? 'Creating'
+                                                ? zipMergeStatus ===
+                                                  'generating'
+                                                    ? 'Merging ZIP'
+                                                    : zipMergeStatus ===
+                                                        'loading'
+                                                      ? 'Reading ZIP'
+                                                      : 'Creating'
                                                 : 'Create Exam'}
-                                            {!createExamMutation.isPending && (
+                                            {createExamMutation.isPending ? (
+                                                <Loader2 className="size-4 animate-spin" />
+                                            ) : (
                                                 <CheckCircle2 className="size-4" />
                                             )}
                                         </Button>
                                     </div>
-                                </form>
-                            </Form>
-                        </CardContent>
-                    </Card>
-                </TabsContent>
-            </Tabs>
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
+                    </Tabs>
+                </form>
+            </Form>
         </div>
     );
 }
